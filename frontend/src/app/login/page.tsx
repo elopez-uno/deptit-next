@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Suspense } from "react";
 import { BrandLogo } from "@/components/brand";
 import { LoginForm } from "./login-form";
@@ -42,9 +43,20 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <p className="relative text-xs text-brand-100/50">
-          Acceso restringido a personal autorizado.
-        </p>
+        <div className="relative self-start">
+          <p className="mb-3 text-xs text-brand-100/70">
+            Servicio brindado por:
+          </p>
+
+          <Image
+            src="/branding/uno-logo.jpg"
+            alt="Universidad Nacional del Oeste"
+            width={1780}
+            height={648}
+            className="h-auto w-[270px] grayscale invert mix-blend-screen opacity-75"
+            priority
+          />
+        </div>
       </section>
 
       <section className="flex items-center justify-center bg-background px-6 py-12">
