@@ -40,7 +40,14 @@ const ESPACIO_COLS = [
 type OpcionForm = { tipo: string; codigo: string; nombre: string; escuela_oferente: string; estado: string;
   observaciones: string };
 
-export function OptativasTab({ data, onDone, onError }: TabProps) {
+export type OptativasVista = "alta" | "carga" | "administrar";
+
+export function OptativasTab({
+  data,
+  onDone,
+  onError,
+  vista = "alta",
+}: TabProps & { vista?: OptativasVista }) {
   const c = data.catalogos;
   const [version, setVersion] = useState(0);
   const after = async (f: Parameters<TabProps["onDone"]>[0]) => {
@@ -68,16 +75,30 @@ export function OptativasTab({ data, onDone, onError }: TabProps) {
           composición histórica.
         </p>
       </div>
-      {data.permisos.puede_escribir ? (
-        <>
+      {vista === "alta" &&
+        (data.permisos.puede_escribir ? (
           <AltaOpcion data={data} onDone={after} onError={onError} />
+        ) : (
+          <ReadOnlyNote />
+        ))}
+
+      {vista === "carga" &&
+        (data.permisos.puede_escribir ? (
           <ExcelOpciones data={data} onDone={after} onError={onError} />
-        </>
-      ) : (
-        <ReadOnlyNote />
+        ) : (
+          <ReadOnlyNote />
+        ))}
+
+      {vista === "administrar" && (
+        <Administrar
+          data={data}
+          onDone={after}
+          onError={onError}
+          version={version}
+          tipos={c.tipos_opcion}
+          estados={c.estados_opcion}
+        />
       )}
-      <Administrar data={data} onDone={after} onError={onError} version={version} tipos={c.tipos_opcion}
-        estados={c.estados_opcion} />
     </section>
   );
 }
