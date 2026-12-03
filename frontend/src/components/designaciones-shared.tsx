@@ -1,5 +1,8 @@
 "use client";
 
+import { etiquetaTabla } from "@/lib/unidades-academicas";
+import { useState as useTableSortState } from "react";
+
 // Piezas compartidas del módulo Designaciones: acciones, búsqueda certificada, tablas con selección y el selector de
 // acto administrativo (v266/v267). La UI solo oculta lo que el rol no puede hacer: FastAPI vuelve a autorizar todo.
 import { useEffect, useMemo, useState } from "react";
@@ -60,6 +63,82 @@ export function filtrar<T extends Record<string, unknown>>(filas: T[], texto: st
   return filas.filter((f) => clave(cols.map((c) => (f[c] === null || f[c] === undefined ? "" : String(f[c]))).join(" ")).includes(q));
 }
 
+type TableSortState = {
+  key: string;
+  direction: "asc" | "desc";
+} | null;
+
+function tableSortNumber(value: unknown): number | null {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null;
+  }
+
+  if (typeof value !== "string") return null;
+
+  const text = value.trim();
+  if (!/^[-+]?\d+(?:[.,]\d+)?$/.test(text)) return null;
+
+  const parsed = Number(text.replace(",", "."));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function tableSortDate(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+
+  const text = value.trim();
+
+  if (/^\d{4}-\d{2}-\d{2}(?:[T ].*)?$/.test(text)) {
+    const parsed = Date.parse(text);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+
+  const match = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+
+  if (match) {
+    const [, day, month, year] = match;
+    return Date.UTC(Number(year), Number(month) - 1, Number(day));
+  }
+
+  return null;
+}
+
+function compareTableValues(
+  a: unknown,
+  b: unknown,
+  direction: "asc" | "desc"
+): number {
+  const emptyA = a === null || a === undefined || String(a).trim() === "";
+  const emptyB = b === null || b === undefined || String(b).trim() === "";
+
+  // Los vac?os quedan siempre al final.
+  if (emptyA && emptyB) return 0;
+  if (emptyA) return 1;
+  if (emptyB) return -1;
+
+  let result: number;
+
+  const numberA = tableSortNumber(a);
+  const numberB = tableSortNumber(b);
+
+  if (numberA !== null && numberB !== null) {
+    result = numberA - numberB;
+  } else {
+    const dateA = tableSortDate(a);
+    const dateB = tableSortDate(b);
+
+    if (dateA !== null && dateB !== null) {
+      result = dateA - dateB;
+    } else {
+      result = String(a).localeCompare(String(b), "es", {
+        numeric: true,
+        sensitivity: "base",
+      });
+    }
+  }
+
+  return direction === "asc" ? result : -result;
+}
+
 export type Col<T> = { key: keyof T & string; label: string };
 
 export function Tabla<T extends Record<string, unknown>>({
@@ -83,23 +162,76 @@ export function Tabla<T extends Record<string, unknown>>({
   maxHeight?: string;
   render?: (r: T, key: keyof T & string) => React.ReactNode | undefined;
 }) {
+  const [sort, setSort] = useTableSortState<TableSortState>(null);
+
+  const orderedRows = rows.map((row, index) => ({ row, index }));
+
+  if (sort) {
+    orderedRows.sort((a, b) => {
+      const result = compareTableValues(
+        a.row[sort.key],
+        b.row[sort.key],
+        sort.direction
+      );
+
+      return result !== 0 ? result : a.index - b.index;
+    });
+  }
+
+  const toggleSort = (key: string) => {
+    setSort((current) =>
+      current?.key === key
+        ? {
+            key,
+            direction: current.direction === "asc" ? "desc" : "asc",
+          }
+        : {
+            key,
+            direction: "asc",
+          }
+    );
+  };
+
   return (
     <div className={`overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm ${maxHeight}`}>
       <table className="min-w-full text-left text-sm">
         <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
           <tr>
             {(onSelect || onCheck) && <th scope="col" className="w-8 px-3 py-3" />}
+
             {cols.map((c) => (
-              <th key={c.key} scope="col" className="whitespace-nowrap px-3 py-3 font-medium">
-                {c.label}
+              <th
+                key={c.key}
+                scope="col"
+                aria-sort={
+                  sort?.key === c.key
+                    ? sort.direction === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : "none"
+                }
+                className="whitespace-nowrap px-3 py-3 font-medium"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleSort(c.key)}
+                  className="flex w-full items-center gap-1 text-left"
+                >
+                  <span>{etiquetaTabla(c.label)}</span>
+                  <span aria-hidden="true" className="text-[10px] text-slate-400">
+                    {sort?.key === c.key ? sort.direction === "asc" ? "\u25B2" : "\u25BC" : "\u2195"}
+                  </span>
+                </button>
               </th>
             ))}
           </tr>
         </thead>
+
         <tbody className="divide-y divide-slate-100">
-          {rows.map((r) => {
+          {orderedRows.map(({ row: r }) => {
             const k = rowKey(r);
             const sel = selected === k;
+
             return (
               <tr
                 key={k}
@@ -108,9 +240,16 @@ export function Tabla<T extends Record<string, unknown>>({
               >
                 {onSelect && (
                   <td className="px-3 py-2">
-                    <input type="radio" aria-label="Seleccionar fila" className="h-4 w-4 accent-brand-600" checked={sel} onChange={() => onSelect(k)} />
+                    <input
+                      type="radio"
+                      aria-label="Seleccionar fila"
+                      className="h-4 w-4 accent-brand-600"
+                      checked={sel}
+                      onChange={() => onSelect(k)}
+                    />
                   </td>
                 )}
+
                 {onCheck && !onSelect && (
                   <td className="px-3 py-2">
                     <input
@@ -122,11 +261,17 @@ export function Tabla<T extends Record<string, unknown>>({
                     />
                   </td>
                 )}
+
                 {cols.map((c) => {
                   const custom = render?.(r, c.key);
+
                   return (
                     <td key={c.key} className="whitespace-nowrap px-3 py-2 text-slate-700">
-                      {custom !== undefined ? custom : r[c.key] === null || r[c.key] === undefined ? "" : String(r[c.key])}
+                      {custom !== undefined
+                        ? custom
+                        : r[c.key] === null || r[c.key] === undefined
+                          ? ""
+                          : String(r[c.key])}
                     </td>
                   );
                 })}

@@ -33,7 +33,14 @@ export function SelectorPeriodo({
   );
 }
 
-const RENOMBRES_PERIODO: Record<string, string> = { alumnos_conjunto: "Alumnos del conjunto" };
+const RENOMBRES_PERIODO: Record<string, string> = {
+  codigo_materia: "C\u00f3digo de materia",
+  asignatura: "Asignatura",
+  materia_especifica: "Materia espec\u00edfica",
+  alumnos_conjunto: "Alumnos del conjunto",
+};
+
+const ORDEN_PERIODO = ["codigo_materia", "asignatura", "materia_especifica"];
 
 export function PeriodoTab({ data, version, onError }: TabProps) {
   const [nombre, setNombre] = useState(() => periodoPorDefecto(data));
@@ -49,7 +56,11 @@ export function PeriodoTab({ data, version, onError }: TabProps) {
       {q.data && q.data.vacio && <FeedbackBox feedback={{ tone: "info", text: "No hay comisiones cargadas en el período seleccionado." }} />}
       {q.data && !q.data.vacio && (
         <>
-          <TablaLibre rows={q.data.filas} renombres={RENOMBRES_PERIODO} />
+          <TablaLibre
+            rows={q.data.filas}
+            renombres={RENOMBRES_PERIODO}
+            orden={ORDEN_PERIODO}
+          />
           <Caption>{q.data.caption}</Caption>
           <h4 className="pt-2 text-base font-semibold text-brand-950">Listado auxiliar de horarios y docentes asignados</h4>
           <Details summary="Ver horarios por fila">

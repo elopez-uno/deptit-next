@@ -112,17 +112,27 @@ export function TablaLibre({
   rows,
   ocultar = [],
   renombres = {},
+  orden = [],
   maxHeight,
 }: {
   rows: Fila[];
   ocultar?: string[];
   renombres?: Record<string, string>;
+  orden?: string[];
   maxHeight?: string;
 }) {
   if (!rows.length) return null;
-  const cols = Object.keys(rows[0])
-    .filter((k) => !ocultar.includes(k))
-    .map((k) => ({ key: k, label: renombres[k] ?? etiquetaColumna(k) }));
+
+  const disponibles = Object.keys(rows[0]).filter((k) => !ocultar.includes(k));
+  const preferidas = orden.filter((k) => disponibles.includes(k));
+  const restantes = disponibles.filter((k) => !preferidas.includes(k));
+  const keys = [...preferidas, ...restantes];
+
+  const cols = keys.map((k) => ({
+    key: k,
+    label: renombres[k] ?? etiquetaColumna(k),
+  }));
+
   return <Tabla rows={rows} cols={cols} rowKey={(r) => JSON.stringify(r)} maxHeight={maxHeight} />;
 }
 

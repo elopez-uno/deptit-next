@@ -112,7 +112,14 @@ function useDuplicadas(form: CarreraForm, onError: TabProps["onError"], excluir?
   return habilitado ? (data?.duplicadas ?? []) : [];
 }
 
-export function CarrerasTab({ data, onDone, onError }: TabProps) {
+export type CarrerasVista = "alta" | "listado" | "editar";
+
+export function CarrerasTab({
+  data,
+  onDone,
+  onError,
+  vista = "alta",
+}: TabProps & { vista?: CarrerasVista }) {
   const estados = data.catalogos.estados_carrera;
   const vacio = (): CarreraForm => ({
     escuela: "",
@@ -164,7 +171,7 @@ export function CarrerasTab({ data, onDone, onError }: TabProps) {
 
   return (
     <section className="space-y-8">
-      <div className="space-y-4">
+      <div className={`space-y-4 ${vista === "alta" ? "" : "hidden"}`}>
         <h3 className="text-lg font-semibold text-brand-950">Registrar nueva carrera / plan</h3>
         {!data.permisos.puede_escribir ? (
           <ReadOnlyNote />
@@ -198,7 +205,7 @@ export function CarrerasTab({ data, onDone, onError }: TabProps) {
         )}
       </div>
 
-      <div className="space-y-4">
+      <div className={`space-y-4 ${vista === "listado" ? "" : "hidden"}`}>
         <h3 className="text-lg font-semibold text-brand-950">Carreras registradas</h3>
         <div className="grid gap-4 md:grid-cols-2">
           <EscuelaFiltro
@@ -224,7 +231,7 @@ export function CarrerasTab({ data, onDone, onError }: TabProps) {
         )}
       </div>
 
-      <div className="space-y-4">
+      <div className={`space-y-4 ${vista === "editar" ? "" : "hidden"}`}>
         <h3 className="text-lg font-semibold text-brand-950">Editar / eliminar carrera</h3>
         {data.carreras.length === 0 ? (
           <EmptyState text="No hay carreras para editar." />
