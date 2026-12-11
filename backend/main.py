@@ -59,6 +59,8 @@ from movimientos.routes import router as movimientos_router
 from movimientos.service import MovimientosService
 from periodos.routes import router as periodos_router
 from periodos.service import PeriodosService
+from preperiodo.routes import router as preperiodo_router
+from preperiodo.service import PreperiodoService
 from resoluciones_respaldos.routes import router as resoluciones_respaldos_router
 from resoluciones_respaldos.service import ResolucionesService
 from sueldos.routes import router as sueldos_router
@@ -95,6 +97,7 @@ async def lifespan(app: FastAPI):
         raise
     app.state.auth = AuthService(AuthRepository(app.state.pool))
     app.state.periodos = PeriodosService(app.state.pool, app.state.auth, AuditStore(app.state.pool))
+    app.state.preperiodo = PreperiodoService(app.state.pool, app.state.auth, AuditStore(app.state.pool))
     app.state.docentes = DocentesService(
         app.state.pool, app.state.auth, AuditStore(app.state.pool),
         # Puerto E4-02 (D-E4-01): plantel historico desde la capa de composicion (Docentes no importa Comisiones).
@@ -181,6 +184,7 @@ async def _http(request: Request, exc: StarletteHTTPException):
                                            "message": mensajes.get(exc.status_code, INVALID_MESSAGE)}})
 app.include_router(auth_router)
 app.include_router(periodos_router)
+app.include_router(preperiodo_router)
 app.include_router(docentes_router)
 app.include_router(materias_router)
 app.include_router(designaciones_router)

@@ -116,6 +116,8 @@ WRITER_NAMES = frozenset({
     "cambiar_estado_institucion_auth", "crear_departamento_auth", "actualizar_departamento_auth",
     "crear_usuario_auth", "actualizar_usuario_auth", "cambiar_estado_usuario_auth", "eliminar_institucion_auth",
     "eliminar_departamento_auth", "eliminar_usuario_auth",
+    # Preperiodo
+    "preperiodo.crear", "preperiodo.oferta.actualizar",
 })
 
 # Tareas de sistema (registro B10 ``SYSTEM_WRITERS``, categoria reconciliacion) que esta app ejecuta anidadas dentro de

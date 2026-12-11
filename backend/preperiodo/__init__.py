@@ -1,0 +1,1 @@
+"""Modulo Preperiodo de DEPTIT NEXT."""
