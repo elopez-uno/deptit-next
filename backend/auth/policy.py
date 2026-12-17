@@ -36,8 +36,9 @@ KNOWN_SCOPES = frozenset({SCOPE_DEPARTMENT, SCOPE_INSTITUTION, SCOPE_GLOBAL})
 
 DOMAIN_SAAS = "saas"
 DOMAIN_MATERIAS = "materias"
+DOMAIN_PREPERIODO = "preperiodo"
 BUSINESS_DOMAINS = frozenset({
-    "docentes", "designaciones", "periodos", DOMAIN_MATERIAS, "comisiones", "investigacion", "extension",
+    "docentes", "designaciones", "periodos", DOMAIN_PREPERIODO, DOMAIN_MATERIAS, "comisiones", "investigacion", "extension",
     "proyectos", "movimientos", "documentos", "disposiciones", "actividades_especiales", "sueldos",
     "configuracion",
 })
@@ -247,10 +248,12 @@ def operative_role(user: Mapping[str, Any]) -> Optional[str]:
 MODULE_INICIO = ("inicio", "Inicio", None)
 MODULE_CONSOLIDADO = ("consolidado", "Consolidado institucional", None)
 MODULE_MATERIAS = ("materias", "Materias", "materias")
+MODULE_PREPERIODO = ("preperiodo", "Preperíodo", "preperiodo")
 MODULE_SAAS = ("administracion_saas", "Administración SaaS", "saas")
 MODULES_BASE = (
     MODULE_INICIO,
     ("periodos", "Períodos", "periodos"),
+    MODULE_PREPERIODO,
     ("docentes", "Docentes", "docentes"),
     ("sueldos", "Sueldos", "sueldos"),
     ("designaciones", "Designaciones", "designaciones"),

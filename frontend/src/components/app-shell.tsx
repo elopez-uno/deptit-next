@@ -13,6 +13,7 @@ import { ExtensionModule } from "@/components/extension-module";
 import { InvestigacionModule } from "@/components/investigacion-module";
 import { MateriasModule } from "@/components/materias-module";
 import { PeriodosModule } from "@/components/periodos-module";
+import { PreperiodoModule } from "@/components/preperiodo-module";
 import { SueldosModule } from "@/components/sueldos-module";
 import { DisposicionesModule } from "@/components/disposiciones-module";
 import { AnalisisModule } from "@/components/analisis-module";
@@ -35,7 +36,7 @@ const SIDEBAR_TOP = ["inicio", "consolidado"];
 const SIDEBAR_GROUPS = [
   {
     label: "GESTIÓN ACADÉMICA",
-    keys: ["periodos", "materias", "comisiones"],
+    keys: ["periodos", "preperiodo", "materias", "comisiones"],
   },
   {
     label: "PLANTA DOCENTE",
@@ -353,6 +354,11 @@ export function AppShell() {
               />
             ) : current.clave === "periodos" ? (
               <PeriodosModule
+                key={`${session.contexto.institucion?.id}-${session.contexto.departamento?.id}`}
+                onAuthError={handleError}
+              />
+            ) : current.clave === "preperiodo" ? (
+              <PreperiodoModule
                 key={`${session.contexto.institucion?.id}-${session.contexto.departamento?.id}`}
                 onAuthError={handleError}
               />

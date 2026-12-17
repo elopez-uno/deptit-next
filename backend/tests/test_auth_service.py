@@ -287,4 +287,4 @@ def test_visible_modules_per_role():
     assert keys("coordinador_institucional", 1)[1] == "consolidado"
     assert keys("superadmin", 8)[-1] == "administracion_saas" and "consolidado" in keys("superadmin", 8)
     assert "consolidado" not in keys("usuario_departamento", 1)
-    assert len(keys("usuario_departamento", 1)) == 14
+    assert len(keys("usuario_departamento", 1)) == 15  # incluye "preperiodo"
