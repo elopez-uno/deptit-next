@@ -1,59 +1,27 @@
 import { NextRequest } from "next/server";
-import {
-  type Allowlist,
-  forwardToBackend,
-} from "@/lib/backend-proxy";
+import { forwardToBackend } from "@/lib/backend-proxy";
 
-// Proxy del modulo Preperiodo.
-// El ambito institucional/departamental siempre lo resuelve FastAPI desde la sesion.
-// Solo se habilitan las rutas migradas en esta rama.
+// Proxy del módulo Preperíodo. Solo las operaciones migradas; cualquier otra ruta -> 404.
+// Sin parámetros en la URL: los identificadores viajan en el cuerpo de un POST (el proxy
+// nunca reenvía query strings). El ámbito institucional/departamental lo resuelve FastAPI
+// desde la sesión.
+const ALLOWED = {
+  "": ["GET", "POST"],
+  detalle: ["POST"],
+  "materias/buscar": ["POST"],
+  "materias/abrir": ["POST"],
+  "comisiones/crear": ["POST"],
+  "comisiones/actualizar": ["POST"],
+  "comisiones/eliminar": ["POST"],
+  "oferta/actualizar": ["POST"],
+} as const;
+
 async function forward(
   request: NextRequest,
   ctx: RouteContext<"/api/preperiodo/[[...path]]">
 ) {
   const { path } = await ctx.params;
-
-  const parts = path ?? [];
-  const route = parts.join("/");
-  const method = request.method.toUpperCase();
-
-  const rootAllowed =
-    route === "" &&
-    (method === "GET" || method === "POST");
-
-  const detailAllowed =
-    /^\d+$/.test(route) &&
-    method === "GET";
-
-  const offerAllowed =
-    /^oferta\/\d+$/.test(route) &&
-    method === "PUT";
-
-  if (!rootAllowed && !detailAllowed && !offerAllowed) {
-    const denied: Allowlist = {};
-
-    return forwardToBackend(
-      request,
-      "preperiodo",
-      path,
-      denied
-    );
-  }
-
-  const allowed: Allowlist = {
-    [route]: [method],
-  };
-
-  return forwardToBackend(
-    request,
-    "preperiodo",
-    path,
-    allowed
-  );
+  return forwardToBackend(request, "preperiodo", path, ALLOWED);
 }
 
-export {
-  forward as GET,
-  forward as POST,
-  forward as PUT,
-};
+export { forward as GET, forward as POST };

@@ -1,4 +1,9 @@
-"""Endpoints HTTP del modulo Preperiodo."""
+"""Endpoints HTTP del modulo Preperiodo.
+
+Estandar del proyecto (E5-A): ninguna ruta lleva parametros en la URL.  Las
+consultas con parametros y las escrituras viajan por POST con los
+identificadores en el cuerpo (el proxy de Next nunca reenvia query strings).
+"""
 
 from __future__ import annotations
 
@@ -27,18 +32,64 @@ router = APIRouter(
     tags=["preperiodo"],
 )
 
+# Identificadores que viajan en el cuerpo y no forman parte de los datos
+# que se pasan al servicio.
+IDS = {"preperiodo_id", "preperiodo_comision_id"}
+
 
 class CrearPreperiodoBody(BaseModel):
     anio_objetivo: Any = None
     semestre_objetivo: Any = None
-    periodo_referencia_id: Any = None
+    modo_inicio: str = "vacio"
     observaciones: str = ""
 
 
+class PreperiodoBody(BaseModel):
+    preperiodo_id: Any = None
+
+
+class BuscarMateriasBody(PreperiodoBody):
+    codigo: str = ""
+    nombre: str = ""
+    cuatrimestre: str = ""
+    escuela: str = ""
+    carrera: str = ""
+
+
+class AbrirMateriaPlanificadaBody(PreperiodoBody):
+    materia_id: Any = None
+    adicionales: Any = None
+    opcion_curricular_id: Any = None
+
+
+class CrearComisionPlanificadaBody(PreperiodoBody):
+    materia_id: Any = None
+    adicionales: Any = None
+    opcion_curricular_id: Any = None
+    nombre_comision: str = ""
+    turno: str = ""
+    sede: str = ""
+    modalidad: str = ""
+    observaciones: str = ""
+
+
+class ActualizarComisionPlanificadaBody(CrearComisionPlanificadaBody):
+    preperiodo_comision_id: Any = None
+    # false = edición no académica (conserva composición y vínculos).
+    # Por defecto se recompone.
+    recomponer: StrictBool = True
+
+
+class EliminarComisionPlanificadaBody(PreperiodoBody):
+    preperiodo_comision_id: Any = None
+
+
 class ActualizarOfertaBody(BaseModel):
+    # comisiones_planificadas ya no es editable (se deriva de las
+    # comisiones reales); si un cliente viejo lo envía, Pydantic lo ignora.
+    oferta_id: Any = None
     matricula_estimada: Any = None
     capacidad_comision: Any = None
-    comisiones_planificadas: Any = 0
     ofertar: StrictBool = True
     observaciones: str = ""
 
@@ -73,6 +124,18 @@ def _handle(fn):
         )
 
 
+def _guard_post(request: Request, auth: Authenticated):
+    """POST: mismo origen (CSRF) y sesión, en ese orden."""
+    if (denied := _require_csrf(request)) is not None:
+        return denied
+
+    return auth.failure
+
+
+def _datos(body: BaseModel) -> dict:
+    return body.model_dump(exclude=IDS)
+
+
 @router.get("")
 def overview(
     request: Request,
@@ -88,77 +151,152 @@ def overview(
     )
 
 
-@router.get("/{preperiodo_id}")
-def detail(
-    preperiodo_id: str,
-    request: Request,
-    auth: Authenticated = Depends(authenticated),
-):
-    if auth.failure is not None:
-        return auth.failure
-
-    return _handle(
-        lambda: _service(request).detail(
-            auth.record,
-            preperiodo_id,
-        )
-    )
-
-
 @router.post("")
 def create(
     body: CrearPreperiodoBody,
     request: Request,
     auth: Authenticated = Depends(authenticated),
 ):
-    if (
-        denied := _require_csrf(request)
-    ) is not None:
-        return denied
-
-    if auth.failure is not None:
-        return auth.failure
+    if (stop := _guard_post(request, auth)) is not None:
+        return stop
 
     return _handle(
         lambda: _service(request).create(
             auth.record,
             anio_objetivo=body.anio_objetivo,
             semestre_objetivo=body.semestre_objetivo,
-            periodo_referencia_id=(
-                body.periodo_referencia_id
-            ),
+            modo_inicio=body.modo_inicio,
             observaciones=body.observaciones,
         )
     )
 
 
-@router.put("/oferta/{oferta_id}")
+@router.post("/detalle")
+def detail(
+    body: PreperiodoBody,
+    request: Request,
+    auth: Authenticated = Depends(authenticated),
+):
+    if (stop := _guard_post(request, auth)) is not None:
+        return stop
+
+    return _handle(
+        lambda: _service(request).detail(
+            auth.record,
+            body.preperiodo_id,
+        )
+    )
+
+
+@router.post("/materias/buscar")
+def buscar_materias_preperiodo(
+    body: BuscarMateriasBody,
+    request: Request,
+    auth: Authenticated = Depends(authenticated),
+):
+    if (stop := _guard_post(request, auth)) is not None:
+        return stop
+
+    return _handle(
+        lambda: _service(request).buscar_materias(
+            auth.record,
+            body.preperiodo_id,
+            _datos(body),
+        )
+    )
+
+
+@router.post("/materias/abrir")
+def abrir_materia_preperiodo(
+    body: AbrirMateriaPlanificadaBody,
+    request: Request,
+    auth: Authenticated = Depends(authenticated),
+):
+    if (stop := _guard_post(request, auth)) is not None:
+        return stop
+
+    return _handle(
+        lambda: _service(request).abrir_materia_planificada(
+            auth.record,
+            body.preperiodo_id,
+            _datos(body),
+        )
+    )
+
+
+@router.post("/comisiones/crear")
+def crear_comision_planificada(
+    body: CrearComisionPlanificadaBody,
+    request: Request,
+    auth: Authenticated = Depends(authenticated),
+):
+    if (stop := _guard_post(request, auth)) is not None:
+        return stop
+
+    return _handle(
+        lambda: _service(request).create_planned_commission(
+            auth.record,
+            body.preperiodo_id,
+            _datos(body),
+        )
+    )
+
+
+@router.post("/comisiones/actualizar")
+def actualizar_comision_planificada(
+    body: ActualizarComisionPlanificadaBody,
+    request: Request,
+    auth: Authenticated = Depends(authenticated),
+):
+    if (stop := _guard_post(request, auth)) is not None:
+        return stop
+
+    return _handle(
+        lambda: _service(request).update_planned_commission(
+            auth.record,
+            body.preperiodo_id,
+            body.preperiodo_comision_id,
+            _datos(body),
+        )
+    )
+
+
+@router.post("/comisiones/eliminar")
+def eliminar_comision_planificada(
+    body: EliminarComisionPlanificadaBody,
+    request: Request,
+    auth: Authenticated = Depends(authenticated),
+):
+    if (stop := _guard_post(request, auth)) is not None:
+        return stop
+
+    return _handle(
+        lambda: _service(request).delete_planned_commission(
+            auth.record,
+            body.preperiodo_id,
+            body.preperiodo_comision_id,
+        )
+    )
+
+
+@router.post("/oferta/actualizar")
 def update_offer(
-    oferta_id: str,
     body: ActualizarOfertaBody,
     request: Request,
     auth: Authenticated = Depends(authenticated),
 ):
-    if (
-        denied := _require_csrf(request)
-    ) is not None:
-        return denied
-
-    if auth.failure is not None:
-        return auth.failure
+    if (stop := _guard_post(request, auth)) is not None:
+        return stop
 
     return _handle(
         lambda: _service(request).update_offer(
             auth.record,
-            oferta_id,
+            body.oferta_id,
             matricula_estimada=(
                 body.matricula_estimada
             ),
             capacidad_comision=(
                 body.capacidad_comision
-            ),
-            comisiones_planificadas=(
-                body.comisiones_planificadas
             ),
             ofertar=body.ofertar,
             observaciones=body.observaciones,

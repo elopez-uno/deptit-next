@@ -6,8 +6,10 @@ Solo lectura, sobre la conexion de la transaccion de la operacion (despues del l
    inscriptos por asignatura, investigacion, extension, actividades especiales y sus asignaciones, disposiciones) MAS
    las tablas con ``periodo_id`` que el certificado no mira (estado de consulta, correcciones de historial de horas,
    documentos de respaldo, prestamos docentes) y la composicion de comisiones (``comision_materias``);
-2. inventario DINAMICO del esquema: toda tabla con columna ``periodo_id`` y toda FK hacia ``periodos`` (pg_catalog).  Una
-   tabla que aparezca y no este en el inventario explicito se cuenta igual (nunca se ignora);
+2. inventario DINAMICO del esquema: toda tabla con columna ``periodo_id`` y toda FK hacia ``periodos`` (pg_catalog),
+   contando por la columna REAL de cada FK (no siempre se llama ``periodo_id``: p. ej. ``preperiodos`` y
+   ``preperiodo_comisiones``).  Una tabla que aparezca y no este en el inventario explicito se cuenta igual (nunca se
+   ignora);
 3. referencias a las filas que una reversion borraria (FK reales hacia ``designaciones`` / ``movimientos``, incluidas
    las ON DELETE CASCADE de los vinculos documentales: borrarlas en silencio seria ocultar datos) y las referencias
    SIN FK del esquema real (``disposicion_docente_designaciones.designacion_id``).
@@ -52,12 +54,30 @@ def _uno(conn: Connection, query, params: Iterable) -> int:
     return int(conn.execute(query, list(params)).fetchone()[0] or 0)
 
 
-def tablas_con_periodo(conn: Connection) -> set[str]:
+def columnas_hacia_periodos(conn: Connection) -> dict[str, list[str]]:
+    """Por tabla, TODAS las columnas que apuntan a ``periodos``: ``periodo_id`` (tenga o no FK declarada) y la columna
+    REAL de cada FK hacia ``periodos`` segun pg_catalog (p. ej. ``preperiodos.periodo_base_oferta_id``).  Una tabla
+    puede referenciar el periodo por mas de una columna; ninguna se omite."""
+    out: dict[str, list[str]] = {}
     rows = conn.execute("SELECT table_name FROM information_schema.columns WHERE table_schema='public' AND "
                         "column_name='periodo_id'").fetchall()
-    fks = conn.execute("""SELECT c.conrelid::regclass::text FROM pg_constraint c
-                          WHERE c.contype='f' AND c.confrelid='public.periodos'::regclass""").fetchall()
-    return {r[0] for r in rows} | {r[0].split(".")[-1] for r in fks}
+    for (tabla,) in rows:
+        out.setdefault(tabla, []).append("periodo_id")
+    for tabla, columna in fks_hacia(conn, "periodos"):
+        columnas = out.setdefault(tabla, [])
+        if columna not in columnas:
+            columnas.append(columna)
+    return out
+
+
+def tablas_con_periodo(conn: Connection) -> set[str]:
+    return set(columnas_hacia_periodos(conn))
+
+
+def _filas_que_apuntan(conn: Connection, tabla: str, columnas: list[str], periodo_id: int) -> int:
+    condicion = sql.SQL(" OR ").join(sql.SQL("{} = %s").format(sql.Identifier(c)) for c in columnas)
+    return _uno(conn, sql.SQL("SELECT count(*) FROM {} WHERE {}").format(sql.Identifier(tabla), condicion),
+                [periodo_id] * len(columnas))
 
 
 def fks_hacia(conn: Connection, tabla: str) -> list[tuple[str, str]]:
@@ -72,13 +92,13 @@ def fks_hacia(conn: Connection, tabla: str) -> list[tuple[str, str]]:
 def conteos_periodo(conn: Connection, periodo_id: int, excluir: Iterable[str] = ()) -> list[dict]:
     """Filas que apuntan al periodo, tabla por tabla (explicito + dinamico).  ``movimientos`` se informa aparte."""
     excluir = set(excluir) | {"movimientos", "periodos"}
+    columnas = columnas_hacia_periodos(conn)
     out, vistas = [], set()
     for tabla, etiqueta in DIRECTAS:
         vistas.add(tabla)
         if tabla in excluir:
             continue
-        n = _uno(conn, sql.SQL("SELECT count(*) FROM {} WHERE periodo_id = %s").format(sql.Identifier(tabla)),
-                 [periodo_id])
+        n = _filas_que_apuntan(conn, tabla, columnas.get(tabla) or ["periodo_id"], periodo_id)
         out.append({"tabla": tabla, "etiqueta": etiqueta, "filas": n})
     for tabla, columna, etiqueta in HIJAS_COMISION:
         if tabla in excluir:
@@ -91,9 +111,8 @@ def conteos_periodo(conn: Connection, periodo_id: int, excluir: Iterable[str] = 
                       SELECT id FROM comisiones WHERE periodo_id = %s))""", [periodo_id])
     out.append({"tabla": "horarios_asignacion_docente_comision", "etiqueta": "Horarios de asignación docente",
                 "filas": n})
-    for tabla in sorted(tablas_con_periodo(conn) - vistas - excluir):
-        n = _uno(conn, sql.SQL("SELECT count(*) FROM {} WHERE periodo_id = %s").format(sql.Identifier(tabla)),
-                 [periodo_id])
+    for tabla in sorted(set(columnas) - vistas - excluir):
+        n = _filas_que_apuntan(conn, tabla, columnas[tabla], periodo_id)
         out.append({"tabla": tabla, "etiqueta": f"Otros datos ({tabla})", "filas": n})
     return out
 
@@ -213,4 +232,5 @@ def reparacion_cierres(inst: int, dep: int, abierto: dict, ultimo: Optional[dict
 
 
 __all__ = ["apertura_automatica", "cierres_del_periodo", "cierres_generados_por", "conteos_periodo",
-           "finalizadas_del_periodo", "movimientos_periodo", "reparacion_cierres", "referencias", "tablas_con_periodo"]
+           "finalizadas_del_periodo", "movimientos_periodo", "reparacion_cierres", "referencias", "tablas_con_periodo",
+           "columnas_hacia_periodos"]

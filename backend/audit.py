@@ -116,9 +116,23 @@ WRITER_NAMES = frozenset({
     "cambiar_estado_institucion_auth", "crear_departamento_auth", "actualizar_departamento_auth",
     "crear_usuario_auth", "actualizar_usuario_auth", "cambiar_estado_usuario_auth", "eliminar_institucion_auth",
     "eliminar_departamento_auth", "eliminar_usuario_auth",
+})
+
+# Writers PROPIOS de NEXT, sin equivalente en el sistema certificado: el modulo no existia en el legacy, por lo que
+# el catalogo B10/B12H no puede contenerlos.  Se registran aparte para que ``WRITER_NAMES`` siga siendo exactamente
+# un subconjunto del catalogo certificado (contrato de los tests diferenciales B12H) y la validacion de eventos
+# acepte ambos conjuntos (``is_registered_writer``).
+NEXT_WRITER_NAMES = frozenset({
     # Preperiodo
     "preperiodo.crear", "preperiodo.oferta.actualizar",
+    "preperiodo.comision.crear", "preperiodo.comision.actualizar", "preperiodo.comision.eliminar",
 })
+
+
+def is_registered_writer(name: Any) -> bool:
+    """Writer certificado o propio de NEXT.  Lee los conjuntos al momento de validar (los tests pueden parchear
+    ``WRITER_NAMES``)."""
+    return name in WRITER_NAMES or name in NEXT_WRITER_NAMES
 
 # Tareas de sistema (registro B10 ``SYSTEM_WRITERS``, categoria reconciliacion) que esta app ejecuta anidadas dentro de
 # una operacion de negocio autorizada (B12F); su COMMIT lleva ``nested_system_task``.
@@ -153,7 +167,7 @@ METADATA_POLICY: dict[str, Callable[[Any], bool]] = {
     "commit_seq": _int_0,
     "mutating_statements": _int_0,
     "coupled_commits": _int_0,
-    "committing_writer": lambda v: v in WRITER_NAMES,
+    "committing_writer": is_registered_writer,
     "nested_system_task": lambda v: v in SYSTEM_TASK_NAMES,
     "post_reason": lambda v: v in ("NO_POOLED_COMMIT", "FILESYSTEM_ONLY"),  # FILESYSTEM_ONLY: plantilla B12E
     "b10_decision": lambda v: isinstance(v, str) and (v == policy.ALLOW or v.startswith("DENY_")),
@@ -281,7 +295,7 @@ class AuditEvent:
             problems.append("outcome")
         if not isinstance(self.actor.user_id, int) or self.actor.user_id <= 0:
             problems.append("actor USER sin user_id revalidado")
-        if self.operation not in WRITER_NAMES:
+        if not is_registered_writer(self.operation):
             problems.append("operación no registrada")
         if self.action_scope not in (policy.SCOPE_DEPARTMENT, policy.SCOPE_INSTITUTION, policy.SCOPE_GLOBAL):
             problems.append("action_scope")
