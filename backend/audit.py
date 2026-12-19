@@ -126,6 +126,23 @@ NEXT_WRITER_NAMES = frozenset({
     # Preperiodo
     "preperiodo.crear", "preperiodo.oferta.actualizar",
     "preperiodo.comision.crear", "preperiodo.comision.actualizar", "preperiodo.comision.eliminar",
+    "preperiodo.planta.generar", "preperiodo.planta.alta", "preperiodo.planta.quitar",
+    "preperiodo.planta.reincorporar", "preperiodo.planta.designacion.actualizar",
+    "preperiodo.planta.preliminar.crear", "preperiodo.planta.preliminar.actualizar",
+    "preperiodo.planta.preliminar.vincular",
+    "preperiodo.docencia.generar", "preperiodo.docencia.asignar", "preperiodo.docencia.quitar",
+    "preperiodo.docencia.restaurar", "preperiodo.docencia.rol", "preperiodo.docencia.horario.crear",
+    "preperiodo.docencia.horario.actualizar", "preperiodo.docencia.horario.eliminar",
+    "preperiodo.proyecto_estimado.crear", "preperiodo.proyecto_estimado.actualizar",
+    "preperiodo.proyecto_estimado.descartar", "preperiodo.proyecto_estimado.restaurar",
+    "preperiodo.proyecto_estimado.participante.asignar", "preperiodo.proyecto_estimado.participante.horas",
+    "preperiodo.proyecto_estimado.participante.quitar", "preperiodo.proyecto_estimado.participante.restaurar",
+    "preperiodo.proyecto_estimado.no_aprobar",
+    "preperiodo.proyecto_estimado.reabrir",
+    "preperiodo.proyecto_estimado.vincular_oficial",
+    "preperiodo.proyecto_estimado.formalizar",
+    "preperiodo.proyecto_estimado.formalizar_iniciar",
+    "preperiodo.proyecto_estimado.formalizar_cancelar",
 })
 
 
