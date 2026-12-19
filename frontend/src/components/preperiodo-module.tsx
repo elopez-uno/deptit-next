@@ -8,6 +8,9 @@ import {
   useState,
 } from "react";
 import { Spinner } from "@/components/brand";
+import { PlantaDocente } from "@/components/preperiodo-planta";
+import { ProyectosVigentesPanel } from "@/components/preperiodo-proyectos";
+import { ProyectosEstimadosPanel } from "@/components/preperiodo-proyectos-estimados";
 import { ApiError } from "@/lib/auth";
 import {
   type AbrirMateriaBody,
@@ -55,6 +58,18 @@ const toneClasses = {
   error: "border-red-200 bg-red-50 text-red-700",
   info: "border-brand-100 bg-brand-50 text-brand-800",
 } as const;
+
+type PestanaDetalle = "oferta" | "planta" | "investigacion" | "extension";
+
+const PESTANAS_DETALLE: {
+  key: PestanaDetalle;
+  label: string;
+}[] = [
+  { key: "oferta", label: "Oferta y comisiones" },
+  { key: "planta", label: "Planta docente" },
+  { key: "investigacion", label: "Investigación" },
+  { key: "extension", label: "Extensión" },
+];
 
 function draftFrom(row: OfertaPreperiodo): OfertaDraft {
   return {
@@ -207,6 +222,9 @@ export function PreperiodoModule({
 
   const [observacionesCrear, setObservacionesCrear] =
     useState("");
+
+  const [tab, setTab] =
+    useState<PestanaDetalle>("oferta");
 
   const handleError = useCallback(
     (err: unknown): ApiError => {
@@ -777,6 +795,58 @@ export function PreperiodoModule({
             </div>
           )}
 
+          <div
+            role="tablist"
+            aria-label="Pestañas del Preperíodo"
+            className="flex gap-1 overflow-x-auto border-b border-slate-200"
+          >
+            {PESTANAS_DETALLE.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.key}
+                onClick={() => setTab(t.key)}
+                className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm transition ${
+                  tab === t.key
+                    ? "border-brand-600 font-medium text-brand-800"
+                    : "border-transparent text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {tab === "planta" && (
+            <PlantaDocente
+              key={detail.preperiodo.id}
+              preperiodoId={
+                detail.preperiodo.id
+              }
+              onError={handleError}
+            />
+          )}
+
+          {(tab === "investigacion" || tab === "extension") && (
+            <div className="space-y-8">
+              <ProyectosVigentesPanel
+                key={`${detail.preperiodo.id}-${tab}-vigentes`}
+                preperiodoId={detail.preperiodo.id}
+                tipo={tab}
+                onError={handleError}
+              />
+              <ProyectosEstimadosPanel
+                key={`${detail.preperiodo.id}-${tab}-estimados`}
+                preperiodoId={detail.preperiodo.id}
+                tipo={tab}
+                onError={handleError}
+              />
+            </div>
+          )}
+
+          {tab === "oferta" && (
+          <>
           <ComisionesPlanificadas
             key={detail.preperiodo.id}
             preperiodoId={
@@ -1080,6 +1150,8 @@ export function PreperiodoModule({
               </div>
             )}
           </div>
+          </>
+          )}
         </>
       )}
     </section>

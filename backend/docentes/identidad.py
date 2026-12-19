@@ -204,7 +204,7 @@ def migrar_referencias(repo, cuil_origen: Any, cuil_destino: Any, nombre_destino
                 continue
             rem += repo.count_cuil_textual(tabla, origen)
         resumen["remanentes"] = rem
-        return resumen
+        return _con_preperiodo(repo, resumen, origen, destino, clave_o, clave_d)
 
     resumen = _vacio_resumen()
     mapa_designaciones: dict[int, int] = {}
@@ -321,6 +321,18 @@ def migrar_referencias(repo, cuil_origen: Any, cuil_destino: Any, nombre_destino
         rows, _ = repo.fetch_rows_cuil(tabla, clave_o)
         remanentes += len(rows)
     resumen["remanentes"] = int(remanentes)
+    return _con_preperiodo(repo, resumen, origen, destino, clave_o, clave_d)
+
+
+def _con_preperiodo(repo, resumen: dict, origen: str, destino: str, clave_o: str, clave_d: str) -> dict:
+    """Extension NEXT (no certificada): la correccion tambien migra las tablas de Preperiodo Planta que guardan
+    la identidad institucional (``preperiodo.identidad_cuil``), en la misma transaccion.  ``TABLAS_CUIL_V168``
+    y los conteos certificados no cambian: el detalle va aparte en ``resumen["preperiodo"]``; sus remanentes
+    se suman a la verificacion para que el llamador revierta todo."""
+    from preperiodo.identidad_cuil import migrar_cuil_preperiodo
+    pp = migrar_cuil_preperiodo(repo, origen, destino, clave_o, clave_d)
+    resumen["preperiodo"] = pp
+    resumen["remanentes"] = int(resumen.get("remanentes", 0) or 0) + int(pp["remanentes"])
     return resumen
 
 
